@@ -1,0 +1,90 @@
+# Phase 3: Redis Sentinel 고가용성 구성
+# 사용: docker compose -f docker-compose.yaml -f docker-compose.sentinel.yaml up
+#
+# Sentinel 선택 이유:
+# - Pub/Sub, RediSearch, WATCH/MULTI/EXEC 모두 Cluster에서 cross-slot 제약
+# - Sentinel은 이 제약 없이 자동 failover 제공
+
+services:
+  redis:
+    # Override: master 역할 명시
+    command: >
+      redis-server
+      --appendonly yes
+      --appendfsync everysec
+      --requirepass ${REDIS_PASSWORD:-changeme}
+      --maxmemory 2gb
+      --maxmemory-policy allkeys-lru
+      --min-replicas-to-write 1
+      --min-replicas-max-lag 10
+
+  redis-replica-1:
+    image: redis/redis-stack:latest
+    volumes: ["redis-replica-1-data:/data"]
+    command: >
+      redis-server
+      --appendonly yes
+      --replicaof redis 6379
+      --masterauth ${REDIS_PASSWORD:-changeme}
+      --requirepass ${REDIS_PASSWORD:-changeme}
+    depends_on:
+      redis:
+        condition: service_healthy
+    restart: unless-stopped
+
+  redis-replica-2:
+    image: redis/redis-stack:latest
+    volumes: ["redis-replica-2-data:/data"]
+    command: >
+      redis-server
+      --appendonly yes
+      --replicaof redis 6379
+      --masterauth ${REDIS_PASSWORD:-changeme}
+      --requirepass ${REDIS_PASSWORD:-changeme}
+    depends_on:
+      redis:
+        condition: service_healthy
+    restart: unless-stopped
+
+  sentinel-1:
+    image: redis:7-alpine
+    ports: ["26379:26379"]
+    command: redis-sentinel /etc/sentinel.conf
+    volumes:
+      - ./config/sentinel.conf:/etc/sentinel.conf:ro
+    depends_on:
+      - redis
+      - redis-replica-1
+      - redis-replica-2
+    restart: unless-stopped
+
+  sentinel-2:
+    image: redis:7-alpine
+    ports: ["26380:26379"]
+    command: redis-sentinel /etc/sentinel.conf
+    volumes:
+      - ./config/sentinel.conf:/etc/sentinel.conf:ro
+    depends_on:
+      - redis
+    restart: unless-stopped
+
+  sentinel-3:
+    image: redis:7-alpine
+    ports: ["26381:26379"]
+    command: redis-sentinel /etc/sentinel.conf
+    volumes:
+      - ./config/sentinel.conf:/etc/sentinel.conf:ro
+    depends_on:
+      - redis
+    restart: unless-stopped
+
+  controller:
+    environment:
+      - REDIS_URL=  # Sentinel 모드에서는 사용 안함
+      - REDIS_SENTINEL_HOSTS=sentinel-1:26379,sentinel-2:26379,sentinel-3:26379
+      - REDIS_MASTER_NAME=mymaster
+      - REDIS_PASSWORD=${REDIS_PASSWORD:-changeme}
+
+volumes:
+  redis-replica-1-data:
+  redis-replica-2-data:

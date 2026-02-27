@@ -1,0 +1,37 @@
+name: meeting_summarizer
+trigger:
+  type: api
+  endpoint: /summarize-meeting
+
+timeout_policy:
+  default_timeout: 300
+  total_workflow_timeout: 900
+
+budget:
+  max_usd: 1.50
+
+dag:
+  - id: transcribe
+    agent: transcriber
+    server: server_c
+    timeout: 600
+
+  - id: extract_actions
+    agent: analyzer
+    server: server_a
+    depends_on: [transcribe]
+
+  - id: write_summary
+    agent: writer
+    server: server_b
+    depends_on: [extract_actions]
+
+  - id: create_tasks
+    agent: task_creator
+    server: server_c
+    depends_on: [extract_actions]
+
+output:
+  - confluence_page
+  - jira_tickets
+  - slack_message

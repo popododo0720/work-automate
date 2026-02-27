@@ -1,0 +1,33 @@
+name: email_auto_reply
+trigger:
+  type: email
+  filter: { to: "support@company.com" }
+
+timeout_policy:
+  default_timeout: 180
+  total_workflow_timeout: 600
+
+budget:
+  max_usd: 0.50
+
+dag:
+  - id: classify
+    agent: classifier
+    server: server_c
+    timeout: 60
+    categories: [bug, feature_request, question, spam]
+
+  - id: draft_reply
+    agent: writer
+    server: server_b
+    depends_on: [classify]
+    condition: "classify.category != 'spam'"
+
+  - id: review_reply
+    agent: verifier
+    server: server_a
+    depends_on: [draft_reply]
+
+output:
+  - email_draft
+  - jira_ticket: { condition: "classify.category == 'bug'" }

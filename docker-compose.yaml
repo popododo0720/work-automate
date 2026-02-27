@@ -1,0 +1,64 @@
+services:
+  redis:
+    image: redis/redis-stack:latest
+    ports: ["6379:6379", "8001:8001"]
+    volumes: ["redis-data:/data"]
+    command: >
+      redis-server
+      --appendonly yes
+      --appendfsync everysec
+      --requirepass ${REDIS_PASSWORD:-changeme}
+      --maxmemory 2gb
+      --maxmemory-policy allkeys-lru
+    healthcheck:
+      test: ["CMD", "redis-cli", "-a", "${REDIS_PASSWORD:-changeme}", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+    restart: unless-stopped
+
+  controller:
+    build:
+      context: ./controller
+      dockerfile: Dockerfile
+    ports: ["8000:8000"]
+    environment:
+      - REDIS_URL=redis://:${REDIS_PASSWORD:-changeme}@redis:6379
+      - AGENT_CONFIG=/config/agents.yaml
+      - HMAC_SECRET=${HMAC_SECRET:-dev-secret-change-in-production}
+      - GITHUB_WEBHOOK_SECRET=${GITHUB_WEBHOOK_SECRET:-}
+      - GITHUB_TOKEN=${GITHUB_TOKEN:-}
+      - LOG_LEVEL=${LOG_LEVEL:-INFO}
+    volumes:
+      - ./workflows:/workflows:ro
+      - ./config:/config:ro
+    depends_on:
+      redis:
+        condition: service_healthy
+    restart: unless-stopped
+
+  langfuse:
+    image: langfuse/langfuse:latest
+    ports: ["3000:3000"]
+    environment:
+      - DATABASE_URL=postgresql://langfuse:langfuse@langfuse-db:5432/langfuse
+      - NEXTAUTH_SECRET=${LANGFUSE_SECRET:-langfuse-dev-secret}
+      - NEXTAUTH_URL=http://localhost:3000
+    depends_on:
+      - langfuse-db
+    restart: unless-stopped
+    profiles: ["observability"]
+
+  langfuse-db:
+    image: postgres:16-alpine
+    environment:
+      - POSTGRES_USER=langfuse
+      - POSTGRES_PASSWORD=langfuse
+      - POSTGRES_DB=langfuse
+    volumes: ["langfuse-db-data:/var/lib/postgresql/data"]
+    restart: unless-stopped
+    profiles: ["observability"]
+
+volumes:
+  redis-data:
+  langfuse-db-data:

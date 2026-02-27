@@ -1,0 +1,31 @@
+name: daily_report
+trigger:
+  type: cron
+  schedule: "0 9 * * 1-5"
+
+timeout_policy:
+  default_timeout: 300
+  total_workflow_timeout: 900
+
+budget:
+  max_usd: 1.00
+
+dag:
+  - id: collect_data
+    agent: data_collector
+    server: server_c
+    sources: [jira, github, slack]
+
+  - id: analyze_progress
+    agent: analyzer
+    server: server_a
+    depends_on: [collect_data]
+
+  - id: write_report
+    agent: report_writer
+    server: server_b
+    depends_on: [analyze_progress]
+
+output:
+  - slack_message: "#daily-standup"
+  - email: team@company.com

@@ -1,0 +1,120 @@
+agents:
+  code_analyzer:
+    server: "http://server-a:8080"
+    backend: claude_code
+    model: claude-sonnet-4-5
+    capabilities: [analyze, security, performance, bugs]
+    tools: [serena_mcp, github_mcp]
+    rate_limit:
+      rpm: 10
+      queue_size: 50
+    timeout: 300
+    fallback: verifier
+
+  code_reviewer:
+    server: "http://server-a:8080"
+    backend: claude_code
+    model: claude-sonnet-4-5
+    capabilities: [review, refactor, suggest]
+    tools: [serena_mcp, github_mcp]
+    rate_limit:
+      rpm: 10
+      queue_size: 50
+    timeout: 300
+    fallback: verifier
+
+  doc_generator:
+    server: "http://server-b:8080"
+    backend: codex
+    model: codex
+    capabilities: [docs, email, report, summary]
+    tools: [github_mcp, confluence_mcp]
+    rate_limit:
+      rpm: 15
+      queue_size: 100
+    timeout: 240
+    fallback: null
+
+  verifier:
+    server: "http://server-c:8080"
+    backend: claude_code
+    model: claude-sonnet-4-5
+    capabilities: [verify, test, cross_check, analyze]
+    tools: [serena_mcp]
+    rate_limit:
+      rpm: 10
+      queue_size: 50
+    timeout: 180
+    fallback: code_reviewer
+
+  writer:
+    server: "http://server-b:8080"
+    backend: codex
+    model: codex
+    capabilities: [write, email, report, communication]
+    tools: [confluence_mcp]
+    rate_limit:
+      rpm: 15
+      queue_size: 100
+    timeout: 240
+    fallback: null
+
+  incident_analyzer:
+    server: "http://server-a:8080"
+    backend: claude_code
+    model: claude-sonnet-4-5
+    capabilities: [triage, analyze, diagnose]
+    tools: [serena_mcp, github_mcp]
+    rate_limit:
+      rpm: 10
+      queue_size: 50
+    timeout: 60
+    fallback: code_analyzer
+
+  classifier:
+    server: "http://server-c:8080"
+    backend: claude_code
+    model: claude-haiku-3-5
+    capabilities: [classify, categorize, triage]
+    tools: []
+    rate_limit:
+      rpm: 20
+      queue_size: 100
+    timeout: 60
+    fallback: null
+
+  data_collector:
+    server: "http://server-c:8080"
+    backend: claude_code
+    model: claude-haiku-3-5
+    capabilities: [collect, aggregate, fetch]
+    tools: [github_mcp, jira_mcp, slack_mcp]
+    rate_limit:
+      rpm: 15
+      queue_size: 50
+    timeout: 180
+    fallback: null
+
+  transcriber:
+    server: "http://server-c:8080"
+    backend: claude_code
+    model: claude-sonnet-4-5
+    capabilities: [transcribe, extract]
+    tools: []
+    rate_limit:
+      rpm: 5
+      queue_size: 20
+    timeout: 600
+    fallback: null
+
+  task_creator:
+    server: "http://server-c:8080"
+    backend: claude_code
+    model: claude-haiku-3-5
+    capabilities: [create_tasks, jira]
+    tools: [jira_mcp]
+    rate_limit:
+      rpm: 15
+      queue_size: 50
+    timeout: 120
+    fallback: null

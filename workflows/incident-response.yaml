@@ -1,0 +1,41 @@
+name: incident_response
+trigger:
+  type: webhook
+  source: pagerduty
+  events: [incident.triggered]
+
+timeout_policy:
+  default_timeout: 60
+  total_workflow_timeout: 300
+
+budget:
+  max_usd: 5.00
+
+dag:
+  - id: triage
+    agent: incident_analyzer
+    server: server_a
+    timeout: 60
+
+  - id: find_root_cause
+    agent: code_analyzer
+    server: server_a
+    depends_on: [triage]
+    timeout: 120
+
+  - id: suggest_fix
+    agent: code_reviewer
+    server: server_c
+    depends_on: [find_root_cause]
+    timeout: 120
+
+  - id: draft_communication
+    agent: writer
+    server: server_b
+    depends_on: [triage]
+    timeout: 90
+    parallel_with: [find_root_cause]
+
+output:
+  - slack_message: "#incidents"
+  - pagerduty_note

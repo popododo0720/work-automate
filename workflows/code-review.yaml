@@ -1,0 +1,55 @@
+name: code_review
+trigger:
+  type: webhook
+  source: github
+  events: [pull_request.opened, pull_request.synchronize]
+
+timeout_policy:
+  default_timeout: 300
+  total_workflow_timeout: 1200
+
+budget:
+  max_usd: 2.00
+
+dag:
+  - id: analyze
+    agent: code_analyzer
+    server: server_a
+    parallel: true
+    timeout: 120
+    subtasks:
+      - security_check
+      - performance_check
+      - bug_detection
+      - style_check
+
+  - id: review
+    agent: code_reviewer
+    server: server_a
+    depends_on: [analyze]
+    timeout: 300
+    retry: { max: 3, backoff: exponential }
+
+  - id: cross_check
+    agent: verifier
+    server: server_c
+    depends_on: [review]
+    timeout: 180
+    condition: "review.severity >= 'high'"
+
+  - id: generate_docs
+    agent: doc_generator
+    server: server_b
+    depends_on: [review]
+    timeout: 240
+    parallel_with: [cross_check]
+
+  - id: post_results
+    action: github_comment
+    depends_on: [review, generate_docs, cross_check]
+    timeout: 30
+
+output:
+  - github_pr_comment
+  - slack_notification
+  - update_dashboard

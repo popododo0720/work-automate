@@ -1,0 +1,42 @@
+# 프로젝트별 설정 — 각 프로젝트 루트에 배치
+project:
+  name: "my-project"
+  repo_path: "/workspace/my-project"
+
+# 기본 워크플로우 설정 오버라이드
+defaults:
+  timeout_policy:
+    default_timeout: 300
+    total_workflow_timeout: 1200
+  budget:
+    max_usd: 3.00
+
+# 코드 리뷰 설정
+code_review:
+  # 리뷰 시 무시할 파일 패턴
+  ignore_patterns:
+    - "*.lock"
+    - "*.min.js"
+    - "*.min.css"
+    - "vendor/**"
+    - "node_modules/**"
+  # 리뷰 관점 가중치
+  priorities:
+    security: high
+    performance: medium
+    style: low
+    bugs: high
+
+# 문서 생성 설정
+documentation:
+  language: ko  # 한국어
+  format: markdown
+  include_changelog: true
+
+# 알림 설정
+notifications:
+  slack:
+    channel: "#code-review"
+    mention_on_critical: true
+  email:
+    recipients: []
